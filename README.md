@@ -131,9 +131,9 @@ Leaving out `rrule` gives you a single occurrence at `dtstart`.
 
 All occurrences are returned as ms timestamps (`Number`) — wrap them in `new Date(x)` if you need a `Date`.
 
-### `recur.first() -> Number`
+### `recur.first([start]) -> Number`
 
-Returns the first occurrence.
+Returns the first occurrence on or after `start` (or `DTSTART` if left out), or `undefined` if there are none.
 
 ```js
 const v = Recur({
@@ -143,6 +143,12 @@ const v = Recur({
 
 new Date(v.first())
 // => Fri Jan 03 2025 09:00
+```
+
+Pass the current time to get the next occurrence
+
+```js
+v.first(Date.now())
 ```
 
 A handy trick is to snap `dtstart` to the first actual occurrence

@@ -339,11 +339,13 @@ export interface Recurrence {
 
   /**
    * Get the first occurrence start time (millisecond timestamp, local time),
-   * or `undefined` if the rule yields no occurrences.
+   * or `undefined` if there are none.
    *
+   * @param start Only consider occurrences starting at or after this time.
+   *   Defaults to `dtstart`.
    * @throws {Error} If the rule uses parts that are not yet supported.
    */
-  first(): number | undefined
+  first(start?: DateLike): number | undefined
 
   /**
    * The length of every occurrence in milliseconds. Computed from

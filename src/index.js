@@ -246,8 +246,8 @@ export default function Recur(input) {
     return xs
   }
 
-  function first() {
-    return iterator().next().value
+  function first(start) {
+    return iterator(start).next().value
   }
 
   function iterator(start) {

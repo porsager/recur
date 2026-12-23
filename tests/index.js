@@ -683,6 +683,16 @@ t`setters invalidate cached iterator`(() => {
   ]
 })
 
+t`first accepts a start`(() => {
+  const v = recur('DTSTART:20250101T090000\nRRULE:FREQ=DAILY;COUNT=3')
+      , second = new Date(2025, 0, 2, 9)
+
+  return [
+    [v.first(second), v.first(+second + 1), v.first(new Date(2025, 0, 4))].join(','),
+    [+second, +new Date(2025, 0, 3, 9), undefined].join(',')
+  ]
+})
+
 t`first works without byday`(() => {
   const v = recur({
     dtstart: new Date(2021, 0, 20, 9),
