@@ -526,6 +526,106 @@ t`parses all-day VALUE=DATE dtstart`(() => {
   ]
 })
 
+t`dtstart and dtend can be any mix of dates and timestamps`(() => {
+  const start = new Date(2025, 0, 1, 9)
+      , end = new Date(2025, 0, 1, 10)
+
+  return [
+    [
+      { dtstart: +start, dtend: +end },
+      { dtstart: +start, dtend: end },
+      { dtstart: start, dtend: +end },
+      { dtend: +end, dtstart: +start }
+    ].map(x => recur(x).utcDuration()).join(','),
+    [time.h, time.h, time.h, time.h].join(',')
+  ]
+})
+
+t`dates without a suffix are utc when dtstart is`(() => {
+  const v = recur(
+    'DTEND:20250101T040000\nEXDATE:20250102T030000\nDTSTART:20250101T030000Z\nRRULE:FREQ=DAILY;UNTIL=20250104'
+  )
+
+  return [
+    [v.dtend, ...v.exdate, v.rrule.until].map(x => x.toISOString()).join(','),
+    '2025-01-01T04:00:00.000Z,2025-01-02T03:00:00.000Z,2025-01-04T00:00:00.000Z'
+  ]
+})
+
+t`utc until with a floating dtstart is an exact instant`(() => {
+  const v = recur('DTSTART:20250101T090000\nRRULE:FREQ=DAILY;UNTIL=20250104T230000Z')
+
+  return [
+    [v.utc, v.rrule.until.toISOString()].join(','),
+    'false,2025-01-04T23:00:00.000Z'
+  ]
+})
+
+t`iso strings without an offset are local when floating`(() => {
+  const v = recur({
+    dtstart: '2025-01-01T09:00',
+    dtend: '2025-01-01T10:00:00',
+    exdate: ['2025-01-02T09:00'],
+    rrule: { freq: 'DAILY', until: '2025-01-04T09:00:00.000' }
+  })
+
+  return [
+    v.toString(),
+    'DTSTART:20250101T090000\r\nDTEND:20250101T100000\r\nEXDATE:20250102T090000\r\nRRULE:FREQ=DAILY;UNTIL=20250104T090000'
+  ]
+})
+
+t`iso strings without an offset are utc when utc`(() => {
+  const v = recur({
+    dtstart: '2025-01-01T09:00',
+    dtend: '2025-01-01T10:00:00',
+    exdate: ['2025-01-02T09:00'],
+    rrule: { freq: 'DAILY', until: '2025-01-05' },
+    utc: true
+  })
+
+  return [
+    v.toString(),
+    'DTSTART:20250101T090000Z\r\nDTEND:20250101T100000Z\r\nEXDATE:20250102T090000Z\r\nRRULE:FREQ=DAILY;UNTIL=20250105T000000Z'
+  ]
+})
+
+t`iso strings with an offset are exact instants`(() => [
+  [false, true].flatMap(utc =>
+    ['2025-01-01T09:00:00Z', '2025-01-01T09:00:00+05:00'].map(dtstart =>
+      recur({ utc, dtstart }).dtstart.toISOString()
+    )
+  ).join(','),
+  '2025-01-01T09:00:00.000Z,2025-01-01T04:00:00.000Z,2025-01-01T09:00:00.000Z,2025-01-01T04:00:00.000Z'
+])
+
+t`iso string ending in Z does not make the recurrence utc`(() => [
+  recur({ dtstart: '2025-01-01T09:00:00.000Z' }).utc,
+  false
+])
+
+t`setters accept iso strings`(() => {
+  const v = recur({ dtstart: new Date(2025, 0, 1, 9) })
+  v.dtstart = '2025-01-02T09:00'
+
+  return [
+    v.first(),
+    new Date(2025, 0, 2, 9).getTime()
+  ]
+})
+
+t`ambiguous date strings throw`(() => [
+  ['2025-01-01', '2025-01-01 09:00', '01/02/2025', '20250101T090000Z', '2025-13-01T09:00'].filter(dtstart => {
+    try {
+      recur({ dtstart })
+      return true
+    } catch (e) {
+      return !e.message.startsWith('DTSTART: ')
+    }
+  }).join(','),
+  ''
+])
+
 t`parsed DURATION yields correct utcDuration`(() => {
   const v = recur('DTSTART:20250101T090000\nDURATION:PT30M\nRRULE:FREQ=DAILY')
   return [

@@ -103,13 +103,13 @@ All-day dates like `DTSTART;VALUE=DATE:20250101` are supported and become midnig
 
 #### From an object
 
-Keys are the lowercased iCalendar names. Dates can be `Date` instances or ms timestamps.
+Keys are the lowercased iCalendar names. Dates can be `Date` instances, ms timestamps or [ISO 8601 strings](#iso-8601-strings).
 
 ```js
 const v = Recur({
   utc      : false,                            // Treat times as UTC instead of local (see Time zones)
-  dtstart  : new Date(2025, 0, 1, 9),          // Date or ms timestamp
-  dtend    : new Date(2025, 0, 1, 10),         // Date or ms timestamp
+  dtstart  : new Date(2025, 0, 1, 9),          // Date, ms timestamp or ISO string
+  dtend    : new Date(2025, 0, 1, 10),         // Date, ms timestamp or ISO string
   duration : { hours: 1 },                     // Or seconds as a number - use instead of dtend
   exdate   : [new Date(2025, 0, 8, 9)],        // Array of Dates
   rrule    : {
@@ -156,7 +156,7 @@ Returns all occurrences from `start` up to and including `end`.
 ```js
 const v = Recur('DTSTART:20250101T090000\nRRULE:FREQ=DAILY')
 
-v.between(new Date(2025, 0, 1), new Date(2025, 0, 31)).length
+v.between(new Date(2025, 0, 1), new Date(2025, 1, 1)).length
 // => 31
 ```
 
@@ -303,7 +303,23 @@ const v = Recur({
 })
 ```
 
-Every date value (`DTEND`, `EXDATE`, `UNTIL`) is parsed according to its own suffix, so mixing forms works — eg. a floating `DTSTART` with a UTC `UNTIL` stops at that exact instant. When serializing with `toString()` all dates are written in the form of the recurrence.
+A `Z` suffix on `DTEND`, `EXDATE` or `UNTIL` always means UTC, so mixing forms works — eg. a floating `DTSTART` with a UTC `UNTIL` stops at that exact instant. Without a suffix they follow `DTSTART`, so `UNTIL=20250105` in a UTC recurrence is midnight UTC. When serializing with `toString()` all dates are written in the form of the recurrence.
+
+### ISO 8601 strings
+
+Dates in objects and setters can also be ISO 8601 strings, which is handy for JSON. An offset or `Z` always gives that exact instant. Without one the string takes the form of the recurrence:
+
+```
+                             floating       utc: true
+2025-01-01T09:00:00Z       : 09:00 UTC      09:00 UTC
+2025-01-01T09:00:00+01:00  : 08:00 UTC      08:00 UTC
+2025-01-01T09:00:00        : 09:00 local    09:00 UTC
+2025-01-01                 : throws         00:00 UTC
+```
+
+Date-only strings throw in floating recurrences because JavaScript reads them as midnight UTC rather than local. All other strings throw as well.
+
+> Unlike `DTSTART:...Z`, an ISO string ending in `Z` doesn't make the recurrence UTC. `JSON.stringify` writes every `Date` that way, so it says nothing about which form you want — set `utc: true` for that.
 
 ### Other time zones
 
@@ -363,6 +379,7 @@ t.UTCToZoneless(new Date())             // => '20250101T080000'
 
 t.isUTC('20250101T090000Z')             // => true
 t.zonedToDate('20250101T090000Z')       // => Date - UTC if Z suffixed, otherwise local
+t.zonedToDate('20250101T090000', true)  // => Date - always UTC
 t.dateToZoned(new Date(), true)         // => '20250101T080000Z'
 
 t.weekNumber(new Date(2025, 0, 1))      // => 1 (ISO 8601 week number)
@@ -376,7 +393,7 @@ Errors are thrown synchronously, either when setting an invalid value or when qu
 ##### Invalid values
 > FREQ: FORTNIGHTLY is invalid - must be one of SECONDLY | MINUTELY | HOURLY | DAILY | WEEKLY | MONTHLY | YEARLY
 
-Setters validate their input, and the message always starts with the iCalendar name of the property that failed, followed by what's allowed. Numbers must be integers within the ranges of the spec (eg. `BYMONTHDAY` between `-31` and `-1` or `1` and `31`), and dates must be valid `Date` instances or ms timestamps.
+Setters validate their input, and the message always starts with the iCalendar name of the property that failed, followed by what's allowed. Numbers must be integers within the ranges of the spec (eg. `BYMONTHDAY` between `-31` and `-1` or `1` and `31`), and dates must be valid `Date` instances, ms timestamps or [ISO 8601 strings](#iso-8601-strings).
 
 ##### DTEND before DTSTART
 > DTEND = ... can not be lower than DTSTART = ...

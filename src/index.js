@@ -15,6 +15,7 @@ const freqs = {
 }
 
 const unimplemented = ['bysecond', 'byminute', 'byhour', 'bymonthday', 'byyearday', 'byweekno', 'bymonth', 'bysetpos']
+const iso = /^\d{4}-\d\d-\d\d(T\d\d:\d\d(?::\d\d(?:\.\d+)?)?(Z|[+-]\d\d:\d\d)?)?$/
 const monthTable = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
 
 function isBetween(key, value, ...ranges) {
@@ -31,8 +32,19 @@ function isIn(xs, key, value) {
   return value
 }
 
-function toDate(key, value) {
-  return isDate(key, typeof value === 'number' ? new Date(value) : value)
+function toDate(key, value, utc) {
+  return isDate(key, typeof value === 'number' ? new Date(value) : fromISO(value, utc))
+}
+
+function fromISO(value, utc) {
+  const match = typeof value === 'string' && iso.exec(value)
+  if (!match)
+    return value
+
+  const [, time, zone] = match
+  return time
+    ? new Date(utc && !zone ? value + 'Z' : value)
+    : utc ? new Date(value) : value
 }
 
 function ms(x) {
@@ -41,7 +53,7 @@ function ms(x) {
 
 function isDate(key, value) {
   if (value != null && (value instanceof Date === false || isNaN(value.getTime())))
-    throw new Error(key + ': ' + value + ' is invalid - must be an instance of Date')
+    throw new Error(key + ': ' + value + ' is invalid - must be a Date, ms timestamp or ISO 8601 date-time')
 
   return value
 }
@@ -50,6 +62,9 @@ export default function Recur(input) {
   const x = typeof input === 'string'
     ? parse(input)
     : { ...input }
+
+  x.dtstart != null && (x.dtstart = toDate('DTSTART', x.dtstart, x.utc))
+  x.dtend != null && (x.dtend = toDate('DTEND', x.dtend, x.utc))
 
   const r = Object.assign({}, x.rrule || {})
 
@@ -65,7 +80,7 @@ export default function Recur(input) {
 
     get dtstart() { return x.dtstart },
     set dtstart(v) {
-      v = toDate('DTSTART', v)
+      v = toDate('DTSTART', v, x.utc)
       const d = x.dtend && duration()
       x.dtstart = v
       if (d && x.dtstart.getTime() > x.dtend.getTime())
@@ -75,7 +90,7 @@ export default function Recur(input) {
 
     get dtend() { return x.dtend },
     set dtend(v) {
-      v = toDate('DTEND', v)
+      v = toDate('DTEND', v, x.utc)
       if (v.getTime() < x.dtstart.getTime())
         throw new Error('DTEND = ' + v + ' can not be lower than DTSTART = ' + x.dtstart)
 
@@ -88,7 +103,7 @@ export default function Recur(input) {
     set duration(v) { (x.dtend = undefined, x.duration = v, invalidate()) },
 
     get exdate() { return x.exdate || (x.exdate = []) },
-    set exdate(v) { (x.exdate = v.length ? v.map(x => toDate('EXDATE', x)) : undefined, invalidate()) },
+    set exdate(v) { (x.exdate = v.length ? v.map(d => toDate('EXDATE', d, x.utc)) : undefined, invalidate()) },
 
     rrule: {
       get freq() { return r.freq },
@@ -101,7 +116,7 @@ export default function Recur(input) {
       set count(v) { (r.count = isBetween('COUNT', v, [1, 2147483647]), invalidate()) },
 
       get until() { return r.until },
-      set until(v) { (r.until = toDate('UNTIL', v), invalidate()) },
+      set until(v) { (r.until = toDate('UNTIL', v, x.utc), invalidate()) },
 
       get bysecond() { return r.bysecond },
       set bysecond(v) { (r.bysecond = v.map(x => isBetween('BYSECOND', x, [0, 60])), invalidate()) },

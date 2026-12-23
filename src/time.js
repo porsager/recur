@@ -92,7 +92,7 @@ t.localToZoneless = (x = new Date()) => new Date(
 )
 
 t.isUTC = x => /Z$/.test(x.trim())
-t.zonedToDate = x => t.isUTC(x) ? t.zonelessToUTC(x) : t.zonelessToLocal(x)
+t.zonedToDate = (x, utc) => utc || t.isUTC(x) ? t.zonelessToUTC(x) : t.zonelessToLocal(x)
 t.dateToZoned = (x, utc) => utc ? t.UTCToZoneless(x) + 'Z' : t.localToZoneless(x)
 
 t.weekNumber = (date) => {

@@ -39,11 +39,19 @@ export type Frequency =
   | 'YEARLY'
 
 /**
- * A value accepted wherever recur takes a point in time: a `Date` instance or
+ * A value accepted when querying a recurrence: a `Date` instance or
  * a millisecond timestamp. Numbers are converted with `new Date(n)`; invalid
  * dates throw.
  */
 export type DateLike = Date | number
+
+/**
+ * A value accepted when creating or modifying a recurrence: a {@link DateLike}
+ * or an ISO 8601 string. Strings with an offset or `Z` are exact instants,
+ * without one they take the form of the recurrence. Date-only strings throw
+ * unless the recurrence is UTC.
+ */
+export type DateInput = DateLike | string
 
 /**
  * A parsed iCalendar `DURATION` value (RFC 5545 §3.3.6), as produced by
@@ -98,7 +106,7 @@ export interface RRuleOptions {
    */
   count?: number
   /** `UNTIL` – last possible occurrence start (inclusive). */
-  until?: DateLike
+  until?: DateInput
   /** `BYSECOND` – integers 0–60. Not supported by iteration yet. */
   bysecond?: number[]
   /** `BYMINUTE` – integers 0–59. Not supported by iteration yet. */
@@ -136,13 +144,13 @@ export interface RRuleOptions {
  */
 export interface RecurOptions {
   /** `DTSTART` – start of the first occurrence. */
-  dtstart: DateLike
+  dtstart: DateInput
   /**
    * `DTEND` – end of the first occurrence. Must not be before `dtstart`.
    * Defines the duration of every occurrence. Mutually exclusive with
    * `duration`.
    */
-  dtend?: DateLike
+  dtend?: DateInput
   /**
    * `DURATION` – length of each occurrence, either as a {@link Duration}
    * object or as a number of **seconds**. Mutually exclusive with `dtend`.
@@ -152,7 +160,7 @@ export interface RecurOptions {
    */
   duration?: Duration | number
   /** `EXDATE` – occurrence start times to exclude. */
-  exdate?: DateLike[]
+  exdate?: DateInput[]
   /** `RRULE` – the recurrence rule. */
   rrule?: RRuleOptions
 }
@@ -179,7 +187,7 @@ export interface RRule {
 
   /** `UNTIL`. Numbers are converted to `Date`; throws on invalid dates. */
   get until(): Date | undefined
-  set until(value: DateLike | undefined)
+  set until(value: DateInput | undefined)
 
   /** `BYSECOND`. Each entry must be an integer 0–60. */
   get bysecond(): number[] | undefined
@@ -253,7 +261,7 @@ export interface Recurrence {
    * the occurrence keeps its duration.
    */
   get dtstart(): Date
-  set dtstart(value: DateLike)
+  set dtstart(value: DateInput)
 
   /**
    * `DTEND` – end of the first occurrence.
@@ -262,7 +270,7 @@ export interface Recurrence {
    * `dtstart`, and clears `duration`.
    */
   get dtend(): Date | undefined
-  set dtend(value: DateLike)
+  set dtend(value: DateInput)
 
   /**
    * `DURATION` – a {@link Duration} object or a number of seconds.
@@ -281,7 +289,7 @@ export interface Recurrence {
    * removes `EXDATE` entirely.
    */
   get exdate(): Date[]
-  set exdate(value: DateLike[])
+  set exdate(value: DateInput[])
 
   /** The recurrence rule. See {@link RRule}. */
   readonly rrule: RRule

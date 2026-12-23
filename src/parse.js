@@ -4,9 +4,9 @@ const int = x => parseInt(x)
     , ints = x => x.split(',').map(int)
 
 const veventParsers = {
-  dtstart: x => t.zonedToDate(x),
-  dtend: x => t.zonedToDate(x),
-  exdate: x => x.split(',').map(x => t.zonedToDate(x)),
+  dtstart: (x, utc) => t.zonedToDate(x, utc),
+  dtend: (x, utc) => t.zonedToDate(x, utc),
+  exdate: (x, utc) => x.split(',').map(x => t.zonedToDate(x, utc)),
   duration: x => t.fromDuration(x),
   rrule: x => x
 }
@@ -15,7 +15,7 @@ const rruleParsers = {
   freq: x => x,
   interval: int,
   count: int,
-  until: x => t.zonedToDate(x),
+  until: (x, utc) => t.zonedToDate(x, utc),
   bysecond: ints,
   byminute: ints,
   byhour: ints,
@@ -42,7 +42,10 @@ function unfold(a) {
 }
 
 export default function parse(a) {
-  const result = unfold(a).reduce((acc, x) => {
+  const lines = unfold(a)
+      , utc = lines.some(x => /^dtstart[;:]/i.test(x) && t.isUTC(x))
+
+  const result = lines.reduce((acc, x) => {
     const colon = x.indexOf(':')
     if (colon === -1)
       return acc
@@ -52,20 +55,18 @@ export default function parse(a) {
         , key = x.slice(0, idx).toLowerCase().replace(/-/g, '_')
 
     key in veventParsers && (
-      acc[key] = veventParsers[key](x.slice(colon + 1))
+      acc[key] = veventParsers[key](x.slice(colon + 1), utc)
     )
 
-    key === 'dtstart' && t.isUTC(x.slice(colon + 1)) && (acc.utc = true)
-
     return acc
-  }, {})
+  }, utc ? { utc } : {})
 
   result.rrule && (
     result.rrule = result.rrule.split(';').reduce((acc, x) => {
       const key = x.slice(0, x.indexOf('=')).toLowerCase()
           , value = x.slice(x.indexOf('=') + 1)
 
-      key in rruleParsers && (acc[key] = rruleParsers[key](value))
+      key in rruleParsers && (acc[key] = rruleParsers[key](value, utc))
 
       return acc
     }, {})
