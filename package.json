@@ -1,35 +1,22 @@
 {
   "name": "recur",
   "version": "0.3.1",
-  "description": "",
+  "description": "iCalendar VEVENT & RRULE recurrence (RFC 5545)",
   "type": "module",
-  "module": "./src/index.js",
-  "main": "./cjs/index.js",
-  "engines": {
-    "node": ">= 5.0"
-  },
+  "types": "./types/index.d.ts",
   "exports": {
-    "import": {
-      "types": "./types/index.d.ts",
-      "default": "./src/index.js"
-    },
-    "default": {
-      "types": "./types/index.d.cts",
-      "default": "./cjs/index.js"
-    }
+    "types": "./types/index.d.ts",
+    "default": "./src/index.js"
   },
   "repository": "porsager/recur",
   "scripts": {
-    "test": "sin start script tests/index.js",
-    "build": "node build.cjs",
-    "prepublishOnly": "npm run build"
+    "prepublishOnly": "eslint .",
+    "test": "sin start script tests/index.js"
   },
   "files": [
     "src",
-    "cjs",
     "types"
   ],
   "author": "Rasmus Porsager <rasmus@porsager.com>",
-  "license": "WTFPL",
-  "types": "./types/index.d.ts"
+  "license": "WTFPL"
 }

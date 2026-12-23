@@ -697,7 +697,11 @@ t`first works without byday`(() => {
 t`count setter error mentions COUNT`(() => {
   const v = recur({ dtstart: new Date(2025, 0, 1, 9), rrule: { freq: 'DAILY' } })
   let msg = ''
-  try { v.rrule.count = 0 } catch (e) { msg = e.message }
+  try {
+    v.rrule.count = 0
+  } catch (e) {
+    msg = e.message
+  }
   return [
     msg.includes('COUNT'),
     true
@@ -707,7 +711,11 @@ t`count setter error mentions COUNT`(() => {
 t`bymonthday setter error mentions BYMONTHDAY`(() => {
   const v = recur({ dtstart: new Date(2025, 0, 1, 9), rrule: { freq: 'MONTHLY' } })
   let msg = ''
-  try { v.rrule.bymonthday = [45] } catch (e) { msg = e.message }
+  try {
+    v.rrule.bymonthday = [45]
+  } catch (e) {
+    msg = e.message
+  }
   return [
     msg.includes('BYMONTHDAY'),
     true
@@ -748,7 +756,11 @@ t`unsupported rrule parts throw instead of being ignored`(() => {
     rrule: { freq: 'MONTHLY', bymonthday: [15] }
   })
   let threw = false
-  try { v.between(new Date(2025, 0, 1), new Date(2025, 5, 1)) } catch (e) { threw = true }
+  try {
+    v.between(new Date(2025, 0, 1), new Date(2025, 5, 1))
+  } catch (e) {
+    threw = true
+  }
   return [
     threw,
     true

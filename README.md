@@ -5,7 +5,7 @@
 - ⚡️ Cached `contains` lookups for hot paths like "is it open right now?"
 - 🔄 Parse ⇄ modify ⇄ stringify round-trips
 - 🌍 Wallclock time or UTC
-- 🪶 Zero dependencies, ESM & CommonJS
+- 🪶 Zero dependencies, ESM only
 - 🐦 Follow on [Twitter](https://twitter.com/rporsager)
 
 <br>
@@ -54,8 +54,10 @@ rent.toString()
 
 #### CommonJS
 
+Recur is ESM only. From CommonJS, use `await import('recur')`, or in Node 20.19+ / 22.12+
+
 ```js
-const Recur = require('recur')
+const { default: Recur } = require('recur')
 ```
 
 ## Table of Contents

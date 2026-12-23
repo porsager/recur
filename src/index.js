@@ -11,7 +11,7 @@ const freqs = {
   DAILY   : x => (x.byweekno = undefined, x.byyearday = undefined),
   WEEKLY  : x => (x.byweekno = undefined, x.byyearday = undefined, x.bymonthday = undefined),
   MONTHLY : x => (x.byweekno = undefined, x.byyearday = undefined),
-  YEARLY  : x => { /* noop */ }
+  YEARLY  : () => { /* noop */ }
 }
 
 const unimplemented = ['bysecond', 'byminute', 'byhour', 'bymonthday', 'byyearday', 'byweekno', 'bymonth', 'bysetpos']
@@ -300,8 +300,8 @@ export default function Recur(input) {
     const stride = !count && !exdate && (
         r.freq === 'SECONDLY' ? t.s * interval
       : r.freq === 'MINUTELY' ? t.m * interval
-      : r.freq === 'HOURLY'   ? t.h * interval
-      : r.freq === 'DAILY'    ? t.d * interval
+      : r.freq === 'HOURLY' ? t.h * interval
+      : r.freq === 'DAILY' ? t.d * interval
       : 0
     )
 
