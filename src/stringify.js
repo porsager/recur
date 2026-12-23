@@ -1,33 +1,34 @@
 import t from './time.js'
 
 const veventStringers = {
-  dtstart: t.localToZoneless,
-  dtend: t.localToZoneless,
+  dtstart: (x, utc) => t.dateToZoned(x, utc),
+  dtend: (x, utc) => t.dateToZoned(x, utc),
   duration: x => t.toDuration(x),
-  exdate: xs => xs.map(t.localToZoneless)
+  exdate: (xs, utc) => xs.map(x => t.dateToZoned(x, utc))
 }
 
 const rruleStringers = {
-  until: t.localToZoneless
+  until: (x, utc) => t.dateToZoned(x, utc)
 }
 
 export default function stringify(v, r) {
   const vevent = []
       , rrule = []
+      , utc = !!v.utc
 
   Object.entries(r).forEach(([k, x]) => {
     if (x == null)
       return
-    const value = String(k in rruleStringers ? rruleStringers[k](x) : x)
+    const value = String(k in rruleStringers ? rruleStringers[k](x, utc) : x)
     value && rrule.push(k.toUpperCase() + '=' + value)
   })
 
   Object.entries(v).forEach(([k, x]) =>
-    k !== 'rrule' && x != null && vevent.push(
+    k !== 'rrule' && k !== 'utc' && x != null && vevent.push(
       lines(
         k.toUpperCase().replace(/_/g, '-') +
         ':' +
-        (k in veventStringers ? veventStringers[k](x) : x)
+        (k in veventStringers ? veventStringers[k](x, utc) : x)
       )
     )
   )

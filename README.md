@@ -4,21 +4,21 @@
 - 🏃 Lazy iterators that fast-forward instead of walking every occurrence
 - ⚡️ Cached `contains` lookups for hot paths like "is it open right now?"
 - 🔄 Parse ⇄ modify ⇄ stringify round-trips
+- 🌍 Wallclock time or UTC
 - 🪶 Zero dependencies, ESM & CommonJS
 - 🐦 Follow on [Twitter](https://twitter.com/rporsager)
 
 <br>
 
-# Installation
+## Getting started
 
+### Installation
 ```bash
-$ <sin|npm|pnpm> install recur
+$ npm install recur
 ```
 
-# Usage
-
+### Usage
 Create a recurrence from an iCalendar string
-
 ```js
 import Recur from 'recur'
 
@@ -29,7 +29,7 @@ RRULE:FREQ=WEEKLY;BYDAY=MO,WE,FR
 `)
 
 standup.first()
-// => 1736154000000 (Mon Jan 06 2025 09:00)
+// => Mon Jan 06 2025 09:00 as a ms timestamp
 
 standup.between(new Date(2025, 0, 6), new Date(2025, 0, 12))
 // => [Mon 6th 09:00, Wed 8th 09:00, Fri 10th 09:00] as ms timestamps
@@ -39,7 +39,6 @@ standup.contains(new Date(2025, 0, 8, 9, 10))
 ```
 
 Or from a plain object
-
 ```js
 const rent = Recur({
   dtstart : new Date(2025, 0, 31, 10),
@@ -53,7 +52,13 @@ rent.toString()
 // => 'DTSTART:20250131T100000\r\nRRULE:FREQ=MONTHLY;INTERVAL=1'
 ```
 
-# Table of Contents
+#### CommonJS
+
+```js
+const Recur = require('recur')
+```
+
+## Table of Contents
 
 * [Creating a recurrence](#creating-a-recurrence)
 * [Querying occurrences](#querying-occurrences)
@@ -65,13 +70,13 @@ rent.toString()
 * [Time helpers](#time-helpers)
 * [Error handling](#error-handling)
 
-# Creating a recurrence
+## Creating a recurrence
 
-## `Recur(input) -> recur`
+### `Recur(input) -> recur`
 
 `input` can be either an iCalendar string or an object.
 
-## From a string
+#### From a string
 
 Pass the lines of a `VEVENT`. Lines can be separated by `\n` or `\r\n`, folded lines are unfolded, and properties Recur doesn't know about (`SUMMARY`, `UID`, `BEGIN:VEVENT`, ...) are simply ignored, so you can usually pass a full event straight from an `.ics` file.
 
@@ -94,14 +99,15 @@ EXDATE    : Comma separated list of excluded occurrences
 RRULE     : The recurrence rule
 ```
 
-> All-day dates like `DTSTART;VALUE=DATE:20250101` are supported and become midnight.
+All-day dates like `DTSTART;VALUE=DATE:20250101` are supported and become midnight.
 
-## From an object
+#### From an object
 
 Keys are the lowercased iCalendar names. Dates can be `Date` instances or ms timestamps.
 
 ```js
 const v = Recur({
+  utc      : false,                            // Treat times as UTC instead of local (see Time zones)
   dtstart  : new Date(2025, 0, 1, 9),          // Date or ms timestamp
   dtend    : new Date(2025, 0, 1, 10),         // Date or ms timestamp
   duration : { hours: 1 },                     // Or seconds as a number - use instead of dtend
@@ -117,13 +123,13 @@ const v = Recur({
 })
 ```
 
-> Leaving out `rrule` gives you a single occurrence at `dtstart`.
+Leaving out `rrule` gives you a single occurrence at `dtstart`.
 
-# Querying occurrences
+## Querying occurrences
 
 All occurrences are returned as ms timestamps (`Number`) — wrap them in `new Date(x)` if you need a `Date`.
 
-## `recur.first() -> Number`
+### `recur.first() -> Number`
 
 Returns the first occurrence.
 
@@ -143,7 +149,7 @@ A handy trick is to snap `dtstart` to the first actual occurrence
 v.dtstart = v.first()
 ```
 
-## `recur.between(start, end) -> Number[]`
+### `recur.between(start, end) -> Number[]`
 
 Returns all occurrences from `start` up to and including `end`.
 
@@ -154,7 +160,7 @@ v.between(new Date(2025, 0, 1), new Date(2025, 0, 31)).length
 // => 31
 ```
 
-## `recur.contains(date) -> Boolean`
+### `recur.contains(date) -> Boolean`
 
 Returns `true` if `date` falls inside an occurrence, meaning from its start up to (but not including) its end as given by `DTEND` or `DURATION`.
 
@@ -172,11 +178,9 @@ shop.contains(new Date(2025, 0, 11, 12))    // => false (Saturday)
 
 Without a duration `contains` only matches the exact start of an occurrence.
 
-> [!NOTE]
-> The answer is cached for the span of time where it can't change, so calling `contains` repeatedly with something
-> like `Date.now()` is very cheap. The cache is reset whenever the recurrence is modified.
+The answer is cached for the span of time where it can't change, so calling `contains` repeatedly with something like `Date.now()` is very cheap. The cache is reset whenever the recurrence is modified.
 
-## `recur.iterator([start]) -> Iterator`
+### `recur.iterator([start]) -> Iterator`
 
 Returns a lazy iterator of occurrences, beginning at the first occurrence on or after `start` (or `DTSTART` if left out). Each call creates an independent iterator, so you can have several going at once.
 
@@ -192,14 +196,13 @@ for (const x of v.iterator(new Date(2025, 5, 1))) {
 
 Unless there's a `COUNT` or `EXDATE` involved, the iterator jumps straight to `start` instead of stepping through every occurrence since `DTSTART`, so querying far into the future of a `SECONDLY` rule is as fast as querying tomorrow.
 
-> [!NOTE]
 > Recurrences without `COUNT` or `UNTIL` are infinite — make sure you `break` out of loops.
 
-## `recur.utcDuration() -> Number`
+### `recur.utcDuration() -> Number`
 
 Returns the length of each occurrence in ms, calculated from `DURATION` or from `DTEND - DTSTART`. Returns `0` if neither is set.
 
-## `recur.toString() -> String`
+### `recur.toString() -> String`
 
 Serializes back to iCalendar format with `\r\n` line endings and lines folded at 75 characters, as required by the spec.
 
@@ -212,7 +215,7 @@ v.toString()
 // => 'DTSTART:20250101T090000\r\nRRULE:FREQ=DAILY;COUNT=5'
 ```
 
-# Modifying a recurrence
+## Modifying a recurrence
 
 Every property is a getter / setter, so you can modify the recurrence in place. Values are validated as they're set, and any cached iterators or `contains` results are invalidated.
 
@@ -242,10 +245,9 @@ exdate    : Setting an empty array removes EXDATE entirely
 v.exdate.push(new Date(2025, 0, 5, 9))
 ```
 
-> [!NOTE]
-> Mutating the array in place doesn't invalidate cached results — prefer assigning a new array.
+> Note that mutating the array in place doesn't invalidate cached results — prefer assigning a new array.
 
-# Durations
+## Durations
 
 `duration` can be set as a number of seconds, or as an object in the same shape `DURATION` is parsed into
 
@@ -260,13 +262,52 @@ v.exdate.push(new Date(2025, 0, 5, 9))
 }
 ```
 
-**Only the keys you need are required. Duration objects are serialized back to the iCalendar format, eg. `PT1H30M`.**
+Only the keys you need are required. Duration objects are serialized back to the iCalendar format, eg. `PT1H30M`.
 
-# Time zones
+## Time zones
 
-Recur works in floating local time. `20250101T090000` means 09:00 in the time zone of the environment running the code, and occurrences keep their wall-clock time across DST changes — a daily 09:00 event stays at 09:00 both before and after the clocks change.
+Recur supports the two time forms from the spec that don't need a time zone database: floating local time and UTC.
 
-`TZID` parameters and the UTC `Z` suffix are currently ignored, so `DTSTART;TZID=America/New_York:20250101T090000` is read as 09:00 local time. If you need occurrences in a specific zone, run in that zone (eg. with the `TZ` environment variable) or convert the results yourself.
+### Floating local time
+
+A time without a suffix, like `20250101T090000`, means 09:00 in the time zone of the environment running the code. Occurrences keep their wall-clock time across DST changes — a daily 09:00 event stays at 09:00 both before and after the clocks change.
+
+### UTC
+
+A `DTSTART` with a `Z` suffix, like `20250101T090000Z`, makes the whole recurrence UTC. Occurrences are calculated on the UTC calendar, so they fall on the same instant no matter where the code runs, and a daily 09:00Z event stays at 09:00 UTC year round (which in Copenhagen means 10:00 in winter and 11:00 in summer). Weekdays for `BYDAY` and month ends are UTC as well.
+
+```js
+const v = Recur(`
+DTSTART:20250101T090000Z
+DTEND:20250101T093000Z
+RRULE:FREQ=DAILY;UNTIL=20250105T090000Z
+`)
+
+v.utc
+// => true
+
+new Date(v.first()).toISOString()
+// => '2025-01-01T09:00:00.000Z'
+
+v.toString()
+// => 'DTSTART:20250101T090000Z\r\nDTEND:20250101T093000Z\r\nRRULE:FREQ=DAILY;UNTIL=20250105T090000Z'
+```
+
+When creating from an object, set `utc: true` — a `Date` is just an instant, so Recur can't tell from it alone which form you want. `utc` can also be changed later through `recur.utc`, which reinterprets the same instants and invalidates any cached results.
+
+```js
+const v = Recur({
+  utc     : true,
+  dtstart : new Date('2025-01-01T09:00:00Z'),
+  rrule   : { freq: 'DAILY' }
+})
+```
+
+Every date value (`DTEND`, `EXDATE`, `UNTIL`) is parsed according to its own suffix, so mixing forms works — eg. a floating `DTSTART` with a UTC `UNTIL` stops at that exact instant. When serializing with `toString()` all dates are written in the form of the recurrence.
+
+### Other time zones
+
+`TZID` parameters are currently ignored, so `DTSTART;TZID=America/New_York:20250101T090000` is read as 09:00 floating local time. If you need occurrences in a specific zone, run in that zone (eg. with the `TZ` environment variable) or convert the results yourself.
 
 ## Supported RRULE parts
 
@@ -283,9 +324,9 @@ The remaining parts (`BYSECOND`, `BYMINUTE`, `BYHOUR`, `BYMONTHDAY`, `BYYEARDAY`
 
 PRs implementing more of the spec are very welcome.
 
-# Quirks
+## Quirks
 
-## MONTHLY and YEARLY clamp to the end of the month
+### MONTHLY and YEARLY clamp to the end of the month
 
 Per the spec, a monthly rule starting on the 31st should skip months that don't have 31 days. Recur instead clamps to the last day of the month, which is what most people expect from "every month on the 31st":
 
@@ -298,11 +339,11 @@ v.between(new Date(2025, 0, 1), new Date(2025, 4, 1))
 
 The same goes for yearly rules on February 29th, which fall on February 28th in non-leap years. This matches [RFC 7529](https://datatracker.ietf.org/doc/html/rfc7529#section-4) `RSCALE` with `SKIP=BACKWARD`. If spec-compliant `SKIP=OMIT` behaviour is needed it will be added as an option, but the current behaviour will stay the default so existing users aren't broken.
 
-## EXDATE doesn't use up COUNT
+### EXDATE doesn't use up COUNT
 
 Excluded dates are skipped before `COUNT` is applied, so `COUNT=6` with one `EXDATE` hit still yields 6 occurrences.
 
-# Time helpers
+## Time helpers
 
 The time utilities Recur uses internally are exported as `t`
 
@@ -320,6 +361,10 @@ t.zonelessToUTC('20250101T090000')      // => Date at 09:00 UTC
 t.localToZoneless(new Date())           // => '20250101T090000'
 t.UTCToZoneless(new Date())             // => '20250101T080000'
 
+t.isUTC('20250101T090000Z')             // => true
+t.zonedToDate('20250101T090000Z')       // => Date - UTC if Z suffixed, otherwise local
+t.dateToZoned(new Date(), true)         // => '20250101T080000Z'
+
 t.weekNumber(new Date(2025, 0, 1))      // => 1 (ISO 8601 week number)
 t.yearDay(new Date(Date.UTC(2024, 1, 29))) // => 60
 ```
@@ -328,17 +373,17 @@ t.yearDay(new Date(Date.UTC(2024, 1, 29))) // => 60
 
 Errors are thrown synchronously, either when setting an invalid value or when querying a recurrence Recur can't evaluate.
 
-### Invalid values
+##### Invalid values
 > FREQ: FORTNIGHTLY is invalid - must be one of SECONDLY | MINUTELY | HOURLY | DAILY | WEEKLY | MONTHLY | YEARLY
 
 Setters validate their input, and the message always starts with the iCalendar name of the property that failed, followed by what's allowed. Numbers must be integers within the ranges of the spec (eg. `BYMONTHDAY` between `-31` and `-1` or `1` and `31`), and dates must be valid `Date` instances or ms timestamps.
 
-### DTEND before DTSTART
+##### DTEND before DTSTART
 > DTEND = ... can not be lower than DTSTART = ...
 
 An occurrence can't end before it starts. Set `dtstart` first if you're moving both.
 
-### Unsupported RRULE parts
+##### Unsupported RRULE parts
 > Unsupported RRULE parts: BYMONTHDAY
 
 Thrown by `first`, `between`, `contains` and `iterator` when the rule uses a part that isn't evaluated yet. See [Supported RRULE parts](#supported-rrule-parts).

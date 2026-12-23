@@ -91,6 +91,10 @@ t.localToZoneless = (x = new Date()) => new Date(
   x - x.getTimezoneOffset() * 60000).toISOString().slice(0, 19).replace(/[^\dT.]/g, ''
 )
 
+t.isUTC = x => /Z$/.test(x.trim())
+t.zonedToDate = x => t.isUTC(x) ? t.zonelessToUTC(x) : t.zonelessToLocal(x)
+t.dateToZoned = (x, utc) => utc ? t.UTCToZoneless(x) + 'Z' : t.localToZoneless(x)
+
 t.weekNumber = (date) => {
   date = new Date(date)
   date.setDate(date.getDate() - ((date.getDay() + 6) % 7) + 3)

@@ -60,6 +60,9 @@ export default function Recur(input) {
     , containsAnswer = false
 
   const recur = {
+    get utc() { return !!x.utc },
+    set utc(v) { (x.utc = !!v, invalidate()) },
+
     get dtstart() { return x.dtstart },
     set dtstart(v) {
       v = toDate('DTSTART', v)
@@ -175,6 +178,10 @@ export default function Recur(input) {
     containsAnswer = false
   }
 
+  function wall(date) {
+    return x.utc ? date : t.localToUTC(date)
+  }
+
   function duration() {
     return dur !== undefined ? dur : (dur =
       recur.duration
@@ -182,7 +189,7 @@ export default function Recur(input) {
           ? recur.duration * 1000
           : t.durationMs(recur.duration)
         : (recur.dtend
-          ? (t.localToUTC(isDate('DTEND', recur.dtend)).getTime() - t.localToUTC(recur.dtstart).getTime())
+          ? (wall(isDate('DTEND', recur.dtend)).getTime() - wall(recur.dtstart).getTime())
           : 0
         )
     )
@@ -242,13 +249,14 @@ export default function Recur(input) {
         , dayMap = t.daysMap[wkst]
 
     const scratch = new Date()
+        , utc = !!x.utc
 
     const count = r.count
-        , dtstart = t.localToUTC(x.dtstart)
+        , dtstart = wall(x.dtstart)
         , dtstartTime = dtstart.getTime()
-        , exdate = x.exdate && new Set(x.exdate.map(x => t.localToUTC(x).getTime()))
+        , exdate = x.exdate && new Set(x.exdate.map(x => wall(x).getTime()))
         , interval = r.interval || 1
-        , until = r.until && t.localToUTC(r.until).getTime()
+        , until = r.until && wall(r.until).getTime()
         , byday = r.byday ? r.byday : [t.days[dtstart.getUTCDay()]]
 
     const y0 = dtstart.getUTCFullYear()
@@ -296,11 +304,22 @@ export default function Recur(input) {
 
     return make
 
+    function year(date) {
+      return utc ? date.getUTCFullYear() : date.getFullYear()
+    }
+
+    function month(date) {
+      return utc ? date.getUTCMonth() : date.getMonth()
+    }
+
     function dow(ms) {
       return ((Math.floor(ms / t.d) % 7) + 11) % 7
     }
 
     function offset(ms) {
+      if (utc)
+        return 0
+
       scratch.setTime(ms)
       return scratch.getTimezoneOffset() * 60000
     }
@@ -356,12 +375,12 @@ export default function Recur(input) {
               value = dtstartTime + jumps * s
           }
         } else if (monthSeek) {
-          const months = (start.getFullYear() - y0) * 12 + start.getMonth() - m0
+          const months = (year(start) - y0) * 12 + month(start) - m0
           const cycles = Math.floor(months / interval) - 2
           if (cycles > 0)
             value = monthOcc(y0, m0 + cycles * interval)
         } else if (yearSeek) {
-          const cycles = Math.floor((start.getFullYear() - y0) / interval) - 2
+          const cycles = Math.floor((year(start) - y0) / interval) - 2
           if (cycles > 0)
             value = monthOcc(y0 + cycles * interval, m0)
         }

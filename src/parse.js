@@ -4,9 +4,9 @@ const int = x => parseInt(x)
     , ints = x => x.split(',').map(int)
 
 const veventParsers = {
-  dtstart: x => t.zonelessToLocal(x),
-  dtend: x => t.zonelessToLocal(x),
-  exdate: x => x.split(',').map(x => t.zonelessToLocal(x)),
+  dtstart: x => t.zonedToDate(x),
+  dtend: x => t.zonedToDate(x),
+  exdate: x => x.split(',').map(x => t.zonedToDate(x)),
   duration: x => t.fromDuration(x),
   rrule: x => x
 }
@@ -15,7 +15,7 @@ const rruleParsers = {
   freq: x => x,
   interval: int,
   count: int,
-  until: x => t.zonelessToLocal(x),
+  until: x => t.zonedToDate(x),
   bysecond: ints,
   byminute: ints,
   byhour: ints,
@@ -54,6 +54,8 @@ export default function parse(a) {
     key in veventParsers && (
       acc[key] = veventParsers[key](x.slice(colon + 1))
     )
+
+    key === 'dtstart' && t.isUTC(x.slice(colon + 1)) && (acc.utc = true)
 
     return acc
   }, {})
