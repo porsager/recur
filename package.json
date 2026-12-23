@@ -1,6 +1,6 @@
 {
   "name": "recur",
-  "version": "0.3.1",
+  "version": "1.0.0",
   "description": "iCalendar VEVENT & RRULE recurrence (RFC 5545)",
   "type": "module",
   "types": "./types/index.d.ts",
