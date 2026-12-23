@@ -650,6 +650,111 @@ t`contains is true inside a parsed DURATION window`(() => {
   ]
 })
 
+t`query methods throw on invalid dates instead of looping`(() => {
+  const v = recur('DTSTART:20250101T090000\nDTEND:20250101T100000\nRRULE:FREQ=DAILY')
+
+  return [
+    [
+      () => v.contains(NaN),
+      () => v.contains(undefined),
+      () => v.contains('nope'),
+      () => v.contains(new Date(NaN)),
+      () => v.first('nope'),
+      () => v.iterator(NaN),
+      () => v.between(new Date(2025, 0, 1), 'nope')
+    ].map(fn => {
+      try {
+        return fn()
+      } catch (e) {
+        return e.message.split(':')[0]
+      }
+    }).join(','),
+    'date,date,date,date,start,start,end'
+  ]
+})
+
+t`query methods accept iso strings`(() => {
+  const v = recur('DTSTART:20250101T090000\nDTEND:20250101T100000\nRRULE:FREQ=DAILY')
+
+  return [
+    [
+      v.contains('2025-01-02T09:30'),
+      v.contains('2025-01-02T10:00'),
+      v.first('2025-01-02T09:01') === new Date(2025, 0, 3, 9).getTime(),
+      v.between('2025-01-01T00:00', '2025-01-03T09:00').length
+    ].join(','),
+    'true,false,true,3'
+  ]
+})
+
+t`byday throws with frequencies that would ignore it`(() => [
+  ['SECONDLY', 'MINUTELY', 'HOURLY', 'DAILY', 'WEEKLY', 'MONTHLY', 'YEARLY'].filter(freq => {
+    try {
+      recur({ dtstart: new Date(2025, 0, 1, 9), rrule: { freq, byday: ['MO'] } }).first()
+      return true
+    } catch (e) {
+      return e.message !== 'Unsupported RRULE parts: BYDAY WITH ' + freq
+    }
+  }).join(','),
+  'DAILY,WEEKLY'
+])
+
+t`repeated exdate lines are combined`(() => {
+  const v = recur('DTSTART:20250101T090000\nEXDATE:20250102T090000,20250103T090000\nEXDATE:20250104T090000\nRRULE:FREQ=DAILY')
+
+  return [
+    v.exdate.map(x => x.getDate()).join(','),
+    '2,3,4'
+  ]
+})
+
+t`exdate uses up count`(() => {
+  const days = (exdate, start) => [
+    ...recur({
+      dtstart: new Date(2025, 0, 1, 9),
+      exdate: exdate.map(x => new Date(2025, 0, x, 9)),
+      rrule: { freq: 'DAILY', count: 4 }
+    }).iterator(start)
+  ].map(x => new Date(x).getDate()).join('')
+
+  return [
+    [days([2]), days([1]), days([4]), days([6]), days([1, 2, 3, 4]), days([2], new Date(2025, 0, 3))].join(','),
+    '134,234,123,1234,,34'
+  ]
+})
+
+t`numeric durations are serialized`(() => [
+  [3600, 5400, 90, 86400, -900, 0].map(time.toDuration).join(','),
+  'PT1H,PT1H30M,PT1M30S,PT24H,-PT15M,PT0S'
+])
+
+t`undefined values are ignored`(() => {
+  const v = recur({
+    dtstart: new Date(2025, 0, 1, 9),
+    dtend: new Date(2025, 0, 1, 10),
+    duration: undefined,
+    exdate: undefined
+  })
+
+  return [
+    [v.utcDuration(), recur({ dtstart: new Date(2025, 0, 1, 9), dtend: undefined }).utcDuration()].join(','),
+    time.h + ',0'
+  ]
+})
+
+t`a recurrence can be copied`(() => {
+  const xs = [
+    'DTSTART:20250101T090000\r\nRRULE:FREQ=DAILY',
+    'DTSTART:20250101T090000Z\r\nDTEND:20250101T100000Z\r\nEXDATE:20250102T090000Z\r\nRRULE:FREQ=WEEKLY;BYDAY=MO',
+    'DTSTART:20250101T090000\r\nDURATION:PT1H\r\nRRULE:FREQ=DAILY;COUNT=2'
+  ]
+
+  return [
+    xs.map(x => recur(recur(x)).toString().split('\r\n').sort().join()).join('|'),
+    xs.map(x => x.split('\r\n').sort().join()).join('|')
+  ]
+})
+
 t`toString includes rrule set via setters`(() => {
   const v = recur({ dtstart: new Date(2025, 0, 1, 9) })
   v.rrule.freq = 'DAILY'

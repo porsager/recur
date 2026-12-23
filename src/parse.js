@@ -54,9 +54,12 @@ export default function parse(a) {
         , idx = semi === -1 || colon < semi ? colon : semi
         , key = x.slice(0, idx).toLowerCase().replace(/-/g, '_')
 
-    key in veventParsers && (
-      acc[key] = veventParsers[key](x.slice(colon + 1), utc)
-    )
+    if (key in veventParsers) {
+      const value = veventParsers[key](x.slice(colon + 1), utc)
+      acc[key] = key === 'exdate' && acc.exdate
+        ? acc.exdate.concat(value)
+        : value
+    }
 
     return acc
   }, utc ? { utc } : {})

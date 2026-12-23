@@ -4,8 +4,9 @@
  * Recurrence expansion for iCalendar (RFC 5545) `VEVENT`s and `RRULE`s.
  *
  * All timestamps produced by recur are plain millisecond numbers (as returned
- * by `Date.prototype.getTime()`) in the host's local time zone. Date-times in
- * iCalendar input are treated as "floating" (zoneless) local time.
+ * by `Date.prototype.getTime()`). Recurrences are either "floating", following
+ * the wall-clock time of the host, or UTC when `utc` is set or `DTSTART` has a
+ * `Z` suffix.
  *
  * Requires TypeScript 5.1 or newer (accessors with differing get/set types).
  *
@@ -39,19 +40,13 @@ export type Frequency =
   | 'YEARLY'
 
 /**
- * A value accepted when querying a recurrence: a `Date` instance or
- * a millisecond timestamp. Numbers are converted with `new Date(n)`; invalid
- * dates throw.
+ * A value accepted wherever recur takes a point in time: a `Date` instance, a
+ * millisecond timestamp or an ISO 8601 string. Invalid dates throw.
+ *
+ * Strings with an offset or `Z` are exact instants, without one they take the
+ * form of the recurrence. Date-only strings throw unless the recurrence is UTC.
  */
-export type DateLike = Date | number
-
-/**
- * A value accepted when creating or modifying a recurrence: a {@link DateLike}
- * or an ISO 8601 string. Strings with an offset or `Z` are exact instants,
- * without one they take the form of the recurrence. Date-only strings throw
- * unless the recurrence is UTC.
- */
-export type DateInput = DateLike | string
+export type DateLike = Date | number | string
 
 /**
  * A parsed iCalendar `DURATION` value (RFC 5545 §3.3.6), as produced by
@@ -101,12 +96,12 @@ export interface RRuleOptions {
   interval?: number
   /**
    * `COUNT` – total number of occurrences, counted from `dtstart`. Dates
-   * removed by `exdate` do not count towards it. Integer between 1 and
+   * removed by `exdate` still count towards it. Integer between 1 and
    * 2147483647.
    */
   count?: number
   /** `UNTIL` – last possible occurrence start (inclusive). */
-  until?: DateInput
+  until?: DateLike
   /** `BYSECOND` – integers 0–60. Not supported by iteration yet. */
   bysecond?: number[]
   /** `BYMINUTE` – integers 0–59. Not supported by iteration yet. */
@@ -143,24 +138,26 @@ export interface RRuleOptions {
  * `KEY:value` lines, with the key upper-cased and `_` replaced by `-`.
  */
 export interface RecurOptions {
+  /**
+   * Calculate occurrences in UTC instead of floating local time. Defaults to
+   * `false`.
+   */
+  utc?: boolean
   /** `DTSTART` – start of the first occurrence. */
-  dtstart: DateInput
+  dtstart: DateLike
   /**
    * `DTEND` – end of the first occurrence. Must not be before `dtstart`.
    * Defines the duration of every occurrence. Mutually exclusive with
    * `duration`.
    */
-  dtend?: DateInput
+  dtend?: DateLike
   /**
    * `DURATION` – length of each occurrence, either as a {@link Duration}
    * object or as a number of **seconds**. Mutually exclusive with `dtend`.
-   *
-   * Note: `toString()` only serialises {@link Duration} objects correctly; a
-   * numeric duration is written as `PT0S`.
    */
   duration?: Duration | number
   /** `EXDATE` – occurrence start times to exclude. */
-  exdate?: DateInput[]
+  exdate?: DateLike[]
   /** `RRULE` – the recurrence rule. */
   rrule?: RRuleOptions
 }
@@ -187,7 +184,7 @@ export interface RRule {
 
   /** `UNTIL`. Numbers are converted to `Date`; throws on invalid dates. */
   get until(): Date | undefined
-  set until(value: DateInput | undefined)
+  set until(value: DateLike | undefined)
 
   /** `BYSECOND`. Each entry must be an integer 0–60. */
   get bysecond(): number[] | undefined
@@ -253,6 +250,13 @@ export interface RecurIterator extends IterableIterator<number> {
  */
 export interface Recurrence {
   /**
+   * Whether occurrences are calculated in UTC instead of floating local time.
+   * Setting it reinterprets the same instants.
+   */
+  get utc(): boolean
+  set utc(value: boolean)
+
+  /**
    * `DTSTART` – start of the first occurrence. `undefined` only if the parsed
    * iCalendar text had no `DTSTART`.
    *
@@ -261,7 +265,7 @@ export interface Recurrence {
    * the occurrence keeps its duration.
    */
   get dtstart(): Date
-  set dtstart(value: DateInput)
+  set dtstart(value: DateLike)
 
   /**
    * `DTEND` – end of the first occurrence.
@@ -270,7 +274,7 @@ export interface Recurrence {
    * `dtstart`, and clears `duration`.
    */
   get dtend(): Date | undefined
-  set dtend(value: DateInput)
+  set dtend(value: DateLike)
 
   /**
    * `DURATION` – a {@link Duration} object or a number of seconds.
@@ -289,7 +293,7 @@ export interface Recurrence {
    * removes `EXDATE` entirely.
    */
   get exdate(): Date[]
-  set exdate(value: DateInput[])
+  set exdate(value: DateLike[])
 
   /** The recurrence rule. See {@link RRule}. */
   readonly rrule: RRule
@@ -298,7 +302,8 @@ export interface Recurrence {
    * Serialise the event to iCalendar content lines (`DTSTART`, `DTEND`,
    * `DURATION`, `EXDATE`, any extra properties, and `RRULE` last), joined
    * with CRLF and folded at 75 octets. Date-times are written zoneless,
-   * e.g. `DTSTART:20250101T090000`.
+   * e.g. `DTSTART:20250101T090000`, or with a `Z` suffix if the recurrence is
+   * UTC.
    */
   toString(): string
 
@@ -402,9 +407,9 @@ export interface Time {
 
   /**
    * Serialise a {@link Duration} to an iCalendar `DURATION` string. An empty
-   * duration becomes `PT0S`.
+   * duration becomes `PT0S`. Numbers are seconds.
    */
-  toDuration(value: Partial<Duration>): string
+  toDuration(value: Partial<Duration> | number): string
 
   /**
    * Split an iCalendar `DATE` (`YYYYMMDD`) or `DATE-TIME`
@@ -454,6 +459,23 @@ export interface Time {
   localToZoneless(date?: Date): string
 
   /**
+   * Whether an iCalendar date-time string has a `Z` suffix.
+   */
+  isUTC(value: string): boolean
+
+  /**
+   * Parse an iCalendar date or date-time string as UTC if it has a `Z` suffix
+   * or `utc` is set, otherwise as local time.
+   */
+  zonedToDate(value: string, utc?: boolean): Date
+
+  /**
+   * Format a `Date` as an iCalendar date-time: in UTC with a `Z` suffix if
+   * `utc` is set, otherwise in local time.
+   */
+  dateToZoned(date: Date, utc?: boolean): string
+
+  /**
    * ISO 8601 week number (1–53) of a date, using local time.
    */
   weekNumber(date: Date | number | string): number
@@ -469,8 +491,8 @@ export interface Time {
  *
  * Content lines are unfolded and `DTSTART`, `DTEND`, `DURATION`, `EXDATE`
  * and `RRULE` are read; all other properties are ignored. Parameters such
- * as `;VALUE=DATE` are accepted. Date-times are interpreted as local time
- * (any `Z` suffix or `TZID` is ignored).
+ * as `;VALUE=DATE` are accepted. A `DTSTART` with a `Z` suffix makes the
+ * recurrence UTC, otherwise date-times are local time. `TZID` is ignored.
  *
  * @example
  * const r = Recur('DTSTART:20250101T090000\nDURATION:PT30M\nRRULE:FREQ=WEEKLY;BYDAY=MO,WE')

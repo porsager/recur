@@ -97,7 +97,7 @@ The following `VEVENT` properties are read
 DTSTART   : Start of the first occurrence
 DTEND     : End of the first occurrence
 DURATION  : Length of each occurrence (alternative to DTEND)
-EXDATE    : Comma separated list of excluded occurrences
+EXDATE    : Comma separated list of excluded occurrences (can be repeated)
 RRULE     : The recurrence rule
 ```
 
@@ -270,7 +270,7 @@ v.exdate.push(new Date(2025, 0, 5, 9))
 }
 ```
 
-Only the keys you need are required. Duration objects are serialized back to the iCalendar format, eg. `PT1H30M`.
+Only the keys you need are required. Durations are serialized back to the iCalendar format, eg. `PT1H30M`.
 
 ## Time zones
 
@@ -315,7 +315,7 @@ A `Z` suffix on `DTEND`, `EXDATE` or `UNTIL` always means UTC, so mixing forms w
 
 ### ISO 8601 strings
 
-Dates in objects and setters can also be ISO 8601 strings, which is handy for JSON. An offset or `Z` always gives that exact instant. Without one the string takes the form of the recurrence:
+Dates in objects, setters and queries like `contains` can also be ISO 8601 strings, which is handy for JSON. An offset or `Z` always gives that exact instant. Without one the string takes the form of the recurrence:
 
 ```
                              floating       utc: true
@@ -340,11 +340,11 @@ FREQ       : SECONDLY | MINUTELY | HOURLY | DAILY | WEEKLY | MONTHLY | YEARLY
 INTERVAL   : All frequencies
 COUNT      : All frequencies
 UNTIL      : All frequencies (inclusive)
-BYDAY      : WEEKLY and DAILY - plain days only (MO, not 1MO or -1FR)
+BYDAY      : WEEKLY and DAILY only - plain days only (MO, not 1MO or -1FR)
 WKST       : WEEKLY
 ```
 
-The remaining parts (`BYSECOND`, `BYMINUTE`, `BYHOUR`, `BYMONTHDAY`, `BYYEARDAY`, `BYWEEKNO`, `BYMONTH`, `BYSETPOS` and `BYDAY` with an ordinal prefix) are parsed, validated and serialized, but aren't evaluated yet. Rather than silently producing wrong occurrences, querying a recurrence using any of them throws an [`Unsupported RRULE parts`](#unsupported-rrule-parts) error.
+The remaining parts (`BYSECOND`, `BYMINUTE`, `BYHOUR`, `BYMONTHDAY`, `BYYEARDAY`, `BYWEEKNO`, `BYMONTH`, `BYSETPOS`, `BYDAY` with an ordinal prefix, and `BYDAY` with other frequencies than `WEEKLY` and `DAILY`) are parsed, validated and serialized, but aren't evaluated yet. Rather than silently producing wrong occurrences, querying a recurrence using any of them throws an [`Unsupported RRULE parts`](#unsupported-rrule-parts) error.
 
 PRs implementing more of the spec are very welcome.
 
@@ -363,9 +363,9 @@ v.between(new Date(2025, 0, 1), new Date(2025, 4, 1))
 
 The same goes for yearly rules on February 29th, which fall on February 28th in non-leap years. This matches [RFC 7529](https://datatracker.ietf.org/doc/html/rfc7529#section-4) `RSCALE` with `SKIP=BACKWARD`. If spec-compliant `SKIP=OMIT` behaviour is needed it will be added as an option, but the current behaviour will stay the default so existing users aren't broken.
 
-### EXDATE doesn't use up COUNT
+### EXDATE uses up COUNT
 
-Excluded dates are skipped before `COUNT` is applied, so `COUNT=6` with one `EXDATE` hit still yields 6 occurrences.
+Per the spec, excluded dates still count towards `COUNT`, so `COUNT=6` with one `EXDATE` hit yields 5 occurrences. Raise `COUNT` if you want to make up for the excluded one.
 
 ## Time helpers
 
@@ -378,6 +378,7 @@ t.s, t.m, t.h, t.d, t.w            // Milliseconds in a second, minute, hour, da
 
 t.fromDuration('PT1H30M')          // => { sign: '+', hours: 1, minutes: 30, ... }
 t.toDuration({ hours: 1 })         // => 'PT1H'
+t.toDuration(3600)                 // => 'PT1H' - numbers are seconds
 t.durationMs({ hours: 1 })         // => 3600000
 
 t.zonelessToLocal('20250101T090000')    // => Date at 09:00 local time

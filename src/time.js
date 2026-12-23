@@ -53,6 +53,11 @@ t.durationMs = x => (x.sign === '-' ? -1 : 1) * (
 )
 
 t.toDuration = x => {
+  if (typeof x === 'number') {
+    const s = Math.abs(x)
+    x = { sign: x < 0 ? '-' : '+', hours: Math.floor(s / 3600), minutes: Math.floor(s % 3600 / 60), seconds: s % 60 }
+  }
+
   return (x.sign === '-' ? '-' : '') + 'P' + ((
     (x.years ? x.years + 'Y' : '') +
     (x.months ? x.months + 'M' : '') +

@@ -47,13 +47,24 @@ function fromISO(value, utc) {
     : utc ? new Date(value) : value
 }
 
-function ms(x) {
-  return x instanceof Date ? x.getTime() : x
+function toMs(key, value, utc) {
+  if (typeof value === 'number' && !isNaN(value))
+    return value
+
+  const date = toDate(key, value, utc)
+  if (date == null)
+    throw invalidDate(key, value)
+
+  return date.getTime()
+}
+
+function invalidDate(key, value) {
+  return new Error(key + ': ' + value + ' is invalid - must be a Date, ms timestamp or ISO 8601 date-time')
 }
 
 function isDate(key, value) {
   if (value != null && (value instanceof Date === false || isNaN(value.getTime())))
-    throw new Error(key + ': ' + value + ' is invalid - must be a Date, ms timestamp or ISO 8601 date-time')
+    throw invalidDate(key, value)
 
   return value
 }
@@ -151,7 +162,7 @@ export default function Recur(input) {
   }
 
   Object.entries(x).forEach(([k, v]) =>
-    k !== 'rrule' && (recur[k] = v)
+    k === 'rrule' || v == null || (recur[k] = v)
   )
 
   Object.entries(r).forEach(([k, v]) =>
@@ -211,7 +222,7 @@ export default function Recur(input) {
   }
 
   function contains(date) {
-    const time = ms(date)
+    const time = toMs('date', date, x.utc)
     if (time >= containsFrom && time < containsTo)
       return containsAnswer
 
@@ -233,7 +244,7 @@ export default function Recur(input) {
 
   function between(start, end) {
     const i = iterator(start)
-        , endTime = ms(end)
+        , endTime = toMs('end', end, x.utc)
         , xs = []
 
     for (const x of i) {
@@ -257,6 +268,7 @@ export default function Recur(input) {
   function createIterator() {
     const bad = unimplemented.filter(k => r[k] != null)
     r.byday && r.byday.some(x => ('' + x).length > 2) && bad.push('byday with ordinal prefix')
+    r.byday && r.byday.length && r.freq && r.freq !== 'DAILY' && r.freq !== 'WEEKLY' && bad.push('byday with ' + r.freq)
     if (bad.length)
       throw new Error('Unsupported RRULE parts: ' + bad.join(', ').toUpperCase())
 
@@ -353,7 +365,7 @@ export default function Recur(input) {
     }
 
     function make(start) {
-      start == null || start instanceof Date || (start = new Date(start))
+      start = toDate('start', start, utc)
 
       let rest = count
         , value = null
@@ -426,8 +438,11 @@ export default function Recur(input) {
           if (bydays && !bydays[dow(value)])
             continue
 
-          if (exdate && exdate.has(value))
+          if (exdate && exdate.has(value)) {
+            if (count && rest-- === 0)
+              return null
             continue
+          }
 
           return value + offset(value)
         }
